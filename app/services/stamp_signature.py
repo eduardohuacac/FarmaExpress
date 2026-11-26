@@ -1,11 +1,11 @@
 import os
-import torch
-from ultralytics import YOLO
 
 _model_cache = {}
 
 
 def _resolver_dispositivo(device_cfg: str) -> str:
+    import torch
+
     if device_cfg == "auto":
         return "0" if torch.cuda.is_available() else "cpu"
     if device_cfg != "cpu" and not torch.cuda.is_available():
@@ -17,6 +17,7 @@ def _get_model(model_path: str):
     if not os.path.exists(model_path):
         return None
     if model_path not in _model_cache:
+        from ultralytics import YOLO
         _model_cache[model_path] = YOLO(model_path)
     return _model_cache[model_path]
 
