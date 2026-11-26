@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Demo APK - Subir Receta</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 540px; margin: 40px auto; padding: 0 16px; }
+    .card { border: 1px solid #ddd; border-radius: 10px; padding: 20px; }
+    .alerta { margin-top: 16px; padding: 12px; border-radius: 8px; display: none; }
+    .ok { background: #e8f5e9; color: #1b5e20; }
+    .duda { background: #fff8e1; color: #8d6e00; }
+    .error { background: #ffebee; color: #b71c1c; }
+    button { margin-top: 12px; padding: 10px 16px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h2>Subir Receta Médica (Demo API v1)</h2>
+  <p>
+    <a href="/farmaceutico">Panel del Químico Farmacéutico →</a> |
+    <a href="/api/v1/health" target="_blank">Estado del servicio</a>
+  </p>
+
+  <div class="card">
+    <form id="formReceta">
+      <input type="file" id="imagen" accept="image/*" required><br><br>
+
+      <small><strong>Controles de simulación</strong> (activos solo si no existe <code>models/firma_sello.pt</code>):</small><br>
+      <label><input type="checkbox" id="simFirma" checked> Simular firma detectada</label><br>
+      <label><input type="checkbox" id="simSello" checked> Simular sello detectado</label><br>
+
+      <button type="submit">Validar y enviar receta</button>
+    </form>
+
+    <div id="resultado" class="alerta"></div>
+  </div>
+
+  <script>
+    document.getElementById("formReceta").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const box = document.getElementById("resultado");
+      box.style.display = "block";
+      box.className = "alerta";
+      box.textContent = "Analizando imagen...";
+
+      const formData = new FormData();
+      formData.append("imagen", document.getElementById("imagen").files[0]);
+      formData.append("simular_firma", document.getElementById("simFirma").checked);
+      formData.append("simular_sello", document.getElementById("simSello").checked);
+
+      const resp = await fetch("/api/v1/recetas/validar", { method: "POST", body: formData });
+      const res = await resp.json();
+
+      if (resp.status === 201) {
+        box.className = "alerta ok";
+        const meds = res.data.ocr.medicamentos_detectados.join(", ") || "Ninguno identificado";
+        box.innerHTML = `<strong>${res.estado} (#${res.data.id}):</strong> ${res.mensaje}<br>
+          <small>Medicamentos sugeridos: ${meds}</small>`;
+      } else if (resp.status === 422) {
+        box.className = "alerta duda";
+        box.innerHTML = `<strong>${res.estado}:</strong> ${res.mensaje}`;
+      } else {
+        box.className = "alerta error";
+        box.innerHTML = `<strong>${res.estado}:</strong> ${res.mensaje}`;
+      }
+    });
+  </script>
+</body>
+</html>

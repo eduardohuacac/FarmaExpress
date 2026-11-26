@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Bandeja - Químico Farmacéutico</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 920px; margin: 40px auto; padding: 0 16px; }
+    .filtros { margin-bottom: 16px; }
+    .item { display: flex; gap: 20px; border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+    .item img { max-width: 260px; border-radius: 6px; object-fit: contain; }
+    pre { background: #f6f6f6; padding: 10px; border-radius: 6px; white-space: pre-wrap; }
+    input[type="text"] { width: 100%; padding: 6px; margin: 8px 0; box-sizing: border-box; }
+    button { padding: 8px 14px; margin-right: 8px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h2>Bandeja de Revisión — Químico Farmacéutico</h2>
+  <p><a href="/">← Volver a subir receta</a></p>
+
+  <div class="filtros">
+    <label>Filtrar por estado:
+      <select id="filtroEstado" onchange="cargar()">
+        <option value="">Todas</option>
+        <option value="PENDIENTE_REVISION" selected>Pendientes de revisión</option>
+        <option value="APROBADA">Aprobadas</option>
+        <option value="RECHAZADA_FARMACEUTICO">Rechazadas</option>
+      </select>
+    </label>
+  </div>
+
+  <div id="lista">Cargando...</div>
+
+  <script>
+    async function cargar() {
+      const estado = document.getElementById("filtroEstado").value;
+      const url = estado ? `/api/v1/recetas?estado=${estado}` : "/api/v1/recetas";
+      const resp = await fetch(url);
+      const res = await resp.json();
+      const recetas = res.data || [];
+      const cont = document.getElementById("lista");
+
+      if (!recetas.length) {
+        cont.innerHTML = "<p>No hay recetas en esta vista.</p>";
+        return;
+      }
+
+      cont.innerHTML = recetas.map(r => `
+        <div class="item">
+          <img src="${r.imagen_url}" alt="Receta #${r.id}">
+          <div style="flex: 1;">
+            <h3>Receta #${r.id} — <span>${r.estado}</span></h3>
+            <p><strong>Nitidez:</strong> ${r.calidad.puntaje} | <strong>Detección:</strong> ${r.validacion_visual.modo}</p>
+            <p><strong>Medicamentos detectados:</strong> ${r.ocr.medicamentos_detectados.join(", ") || "No identificados"}</p>
+            <p><strong>Texto OCR (${r.ocr.confianza_ocr}% confianza):</strong></p>
+            <pre>${r.ocr.texto_completo || "(Sin texto)"}</pre>
+            <input type="text" id="obs-${r.id}" placeholder="Observación opcional del químico farmacéutico..." value="${r.observacion_farmaceutico || ""}">
+            <button onclick="decidir(${r.id}, 'APROBADA')">Aprobar receta</button>
+            <button onclick="decidir(${r.id}, 'RECHAZADA_FARMACEUTICO')">Rechazar</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function decidir(id, estado) {
+      const observacion = document.getElementById(`obs-${id}`).value;
+      await fetch(`/api/v1/recetas/${id}/decision`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ estado, observacion })
+      });
+      cargar();
+    }
+
+    cargar();
+  </script>
+</body>
+</html>

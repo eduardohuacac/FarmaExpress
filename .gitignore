@@ -1,0 +1,11 @@
+﻿venv/
+__pycache__/
+*.pyc
+.env
+instance/
+storage/*
+!storage/.gitkeep
+models/*
+!models/.gitkeep
+runs/
+dataset/
