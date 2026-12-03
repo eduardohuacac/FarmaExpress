@@ -55,6 +55,7 @@ def detectar_firma_y_sello(
     results = model.predict(
         source=image_path,
         conf=confianza_min,
+        imgsz=960,
         device=dispositivo,
         verbose=False,
     )

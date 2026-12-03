@@ -6,6 +6,7 @@ instance/
 storage/*
 !storage/.gitkeep
 models/*
+!models/firma_sello.pt
 !models/.gitkeep
 runs/
 dataset/
