@@ -18,7 +18,6 @@ def verificar_nitidez(image_path: str, umbral: float = 100.0) -> dict:
         gris = cv2.resize(gris, (1000, int(h * 1000 / w)), interpolation=cv2.INTER_AREA)
 
     puntaje = float(cv2.Laplacian(gris, cv2.CV_64F).var())
-    puntaje = float(cv2.Laplacian(img, cv2.CV_64F).var())
     return {
         "imagen_valida": True,
         "es_nitida": puntaje >= umbral,

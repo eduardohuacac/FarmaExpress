@@ -27,6 +27,7 @@ def _get_ocr(lang: str = "es", device: str = "gpu:0") -> PaddleOCR:
             use_doc_orientation_classify=False,
             use_doc_unwarping=False,
             use_textline_orientation=False,
+            enable_mkldnn=False,  # evita error de oneDNN en CPU con PaddlePaddle 3.x
         )
     return _ocr_cache[key]
 
