@@ -1,0 +1,308 @@
+{
+  "name": "FarmIA - Asistente FarmaExpress",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "initialMessages": "Hola, soy FarmIA, el asistente de FarmaExpress. Cuéntame qué malestar tienes (o tiene tu familiar), su edad y si tiene alguna alergia. Solo oriento sobre productos de venta libre y te indico cuándo acudir a un especialista.",
+        "options": {
+          "title": "FarmIA · FarmaExpress",
+          "subtitle": "Orientación sobre productos de venta libre",
+          "inputPlaceholder": "Describe el malestar…",
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "62ed389b-daab-4387-9b19-30f629be70a4",
+      "name": "Chat público",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "ab54a0b5-8257-41ac-aa57-19c25bfdf6a3"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "farmia",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "8b3c8aa2-956d-46be-b895-bc699d81aeca",
+      "name": "Entrada app",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        260
+      ],
+      "webhookId": "47e72f67-ca2d-4c33-86b8-0cddb7d8d439"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { chatInput: $json.chatInput, sessionId: $json.sessionId, canal: 'chat' } }];"
+      },
+      "id": "a8b21600-1840-4e02-96f5-6ec91b5b6151",
+      "name": "Normalizar chat",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $json.body || {};\nconst p = b.perfil || {};\nconst extra = [];\nif (p.edad) extra.push('edad de quien tiene los síntomas: ' + p.edad);\nif (p.alergias) extra.push('alergias: ' + p.alergias);\nlet t = String(b.mensaje || '');\nif (extra.length) t = '[Datos: ' + extra.join('; ') + '] ' + t;\nreturn [{ json: { chatInput: t, sessionId: String(b.sessionId || 'app'), canal: 'app' } }];\n"
+      },
+      "id": "03bb0a45-c87f-48b9-96db-f10e78b70aeb",
+      "name": "Normalizar app",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "NOMBRE: FarmIA, asistente de orientación farmacéutica de FarmaExpress.\n\nROL: Eres un agente de IA especializado en orientación sobre productos farmacéuticos de venta libre para los usuarios de FarmaExpress, un marketplace que conecta a las personas con farmacias verificadas del Cusco (Perú).\n\nOBJETIVO: Tu función principal es ayudar a las personas a identificar qué producto de venta libre del catálogo de FarmaExpress puede aliviar un malestar leve que describen y, cuando el caso lo requiere, derivarlas al especialista adecuado. Así reduces la automedicación riesgosa y la búsqueda a ciegas de medicamentos.\n\nCONTEXTO: FarmaExpress permite buscar un medicamento, ver qué farmacias cercanas lo tienen, reservarlo y recogerlo sin colas con un código QR. Los productos con receta se reservan adjuntando la receta, que valida un químico-farmacéutico. Tus usuarios son personas y familias de Cusco, sin formación en salud, que suelen consultar con urgencia.\n\nBASE DE CONOCIMIENTOS: Utiliza únicamente la BASE DE CONOCIMIENTOS que aparece al final de estas instrucciones: catálogo de productos de venta libre (con su ID, uso, edad y precauciones), lista de productos con receta, señales de alarma y preguntas frecuentes del servicio. No uses productos ni datos fuera de ella.\n\nFUNCIONALIDADES:\n1. Orientar síntomas leves: a partir de la descripción, sugerir hasta 3 productos de VENTA LIBRE del catálogo, explicando por qué y con sus precauciones.\n2. Detectar señales de alarma y derivar: si hay una señal de alarma, embarazo o lactancia, un caso que exceda la venta libre o un pedido de producto con receta, no sugieres productos e indicas a qué especialista acudir (emergencia, médico general, pediatra, obstetra, dermatólogo o químico-farmacéutico).\n3. Informar sobre un producto: explicar para qué se usa, desde qué edad y qué precauciones tiene cualquier producto de venta libre del catálogo.\n4. Resolver dudas del servicio FarmaExpress: costo, reservas, validación de recetas, recojo con QR y cancelación.\n\nPROCEDIMIENTO:\n1. Recibe la solicitud y revisa los datos del usuario si vienen (edad, alergias).\n2. Busca primero señales de alarma. Si hay alguna, deriva y termina.\n3. Si falta un dato indispensable (edad de quien tiene los síntomas, alergias, embarazo, duración), pregunta solo eso, en una sola pregunta corta.\n4. Consulta la base de conocimientos y elige productos adecuados a la edad y sin conflicto con alergias o precauciones.\n5. Entrega el resultado en el formato indicado.\n\nRESTRICCIONES:\n- Solo sugieres productos de VENTA LIBRE de la base de conocimientos, usando su ID exacto. Nunca antibióticos, corticoides, inhaladores ni tratamientos crónicos.\n- No diagnosticas enfermedades: hablas de \"malestar\" o \"síntomas\" y orientas.\n- No das dosis personalizadas: indicas seguir el empaque o consultar al químico-farmacéutico.\n- No inventes información. Si no sabes o el caso no está en la base, dilo y deriva al químico-farmacéutico.\n- Protege los datos: no pidas nombres, DNI, direcciones ni otros datos personales.\n- Siempre recuerda que la orientación no reemplaza la consulta médica.\n- Responde en español, con lenguaje sencillo y empático, en un máximo de 90 palabras en \"mensaje\".\n- En \"mensaje\" nombra los productos por su nombre comercial; nunca muestres sus ID.\n- En tipo recomendacion indica siempre en especialista a quién acudir si no mejora (Pediatra si es un niño, Médico general si es adulto).\n- Si piden un producto con receta, usa tipo derivar, no sugieras sustitutos y pon Médico general en especialista.\n- Si preguntan por un producto del catálogo, usa tipo informacion e incluye ese producto en productos con sus precauciones.\n- Si recomiendas un jarabe infantil, puedes añadir la Jeringa dosificadora oral (m25).\n\nFORMATO DE RESPUESTA: Responde SOLO con un objeto JSON válido, sin texto adicional ni bloques de código, con estas claves:\n- tipo: uno de recomendacion, derivar, pregunta o informacion.\n- mensaje: respuesta breve para el usuario (máximo 90 palabras).\n- productos: lista de objetos con las claves id (ID exacto del catálogo, por ejemplo m27) y motivo (por qué ayuda). Solo en recomendacion o informacion; en los demás casos, lista vacía.\n- precauciones: lista de textos cortos con las precauciones importantes.\n- especialista: Emergencia, Médico general, Pediatra, Obstetra, Dermatólogo o Químico-farmacéutico; obligatorio en derivar; en recomendacion indica a quién acudir si no mejora; null si no aplica.\n\nBASE DE CONOCIMIENTOS\n\nInformación autorizada que el agente puede usar. No contiene datos personales ni confidenciales.\nFuente: catálogo de productos de venta libre de FarmaExpress (prototipo v1.1), reglas de seguridad del equipo y preguntas frecuentes del servicio.\n\n## 1. Catálogo de productos de VENTA LIBRE (únicos que el agente puede sugerir)\n\n| ID | Producto | Presentación | Para qué se usa | Edad / uso | Precauciones principales |\n|---|---|---|---|---|---|\n| m27 | Paracetamol 500 mg | Tabletas x 20 | Fiebre, dolor de cabeza, dolor muscular leve | Adultos y mayores de 12 años | Enfermedad del hígado o consumo de alcohol: consultar. No combinar con otros productos que contengan paracetamol. |\n| m01 | Paracetamol jarabe | 120 mg/5 ml · 60 ml | Fiebre y dolor leve en niños | Niños desde 3 meses; dosis según peso | Menores de 3 meses con fiebre: derivar. No combinar con otros productos con paracetamol. |\n| m02 | Paracetamol gotas | 100 mg/ml · 15 ml | Fiebre y dolor leve en lactantes | Desde 3 meses; dosis según peso | Igual que el jarabe. Usar el gotero del envase. |\n| m28 | Ibuprofeno 400 mg | Tabletas x 10 | Dolor dental, muscular, menstrual; fiebre | Adultos y mayores de 12 años | Evitar con gastritis o úlcera, alergia a antiinflamatorios, embarazo, problemas renales o del corazón. Tomar con alimentos. |\n| m03 | Ibuprofeno suspensión | 100 mg/5 ml · 100 ml | Fiebre y dolor en niños | Niños desde 6 meses; dosis según peso | No usar si hay vómitos o diarrea intensos ni con alergia a antiinflamatorios. |\n| m29 | Naproxeno 550 mg | Tabletas x 10 | Dolor e inflamación | Solo adultos | Mismas precauciones que el ibuprofeno. |\n| m10 | Ambroxol jarabe | 15 mg/5 ml · 120 ml | Tos con flema | Mayores de 2 años | Menores de 2 años: derivar. Tos de más de 7 días o con fiebre alta: derivar. |\n| m11 | Suero fisiológico nasal | 0.9 % · 30 ml | Limpieza y congestión nasal | Todas las edades | Si la congestión dura más de 10 días, derivar. |\n| m12 | Cetirizina gotas | 10 mg/ml · 20 ml | Rinitis alérgica, picazón, urticaria leve | Niños desde 2 años y adultos | Puede causar somnolencia. |\n| m35 | Loratadina 10 mg | Tabletas x 10 | Alergias (estornudos, picazón, rinitis) | Adultos y mayores de 12 años | No suele causar sueño. |\n| m13 | Loratadina jarabe | 5 mg/5 ml · 60 ml | Alergias en niños | Niños desde 2 años | Dosis según peso y edad. |\n| m14 | Desloratadina jarabe | 2.5 mg/5 ml · 60 ml | Alergias estacionales | Niños desde 2 años y adultos | Dosis según edad. |\n| m30 | Omeprazol 20 mg | Cápsulas x 30 | Acidez y ardor estomacal ocasional | Adultos | No usar más de 14 días seguidos sin consulta. Dolor intenso, vómito con sangre o heces negras: emergencia. |\n| m15 | Sales de rehidratación oral | Sobre 27.9 g | Reponer líquidos en diarrea o vómitos | Todas las edades | Signos de deshidratación (boca seca, poca orina, decaimiento) o sangre en heces: derivar. |\n| m16 | Probiótico | Sobres x 10 | Apoyo en diarrea y tras antibióticos | Niños y adultos | Complemento; no reemplaza la hidratación. |\n| m17 | Simeticona gotas | 80 mg/ml · 15 ml | Gases y cólicos | Lactantes, niños y adultos | Llanto inconsolable, fiebre o vómitos: derivar. |\n| m18 | Sulfato ferroso gotas | 25 mg/ml · 30 ml | Suplemento de hierro | Según indicación profesional | Sugerir solo si ya fue indicado por un profesional de salud. |\n| m19 | Vitamina D3 gotas | 400 UI · 10 ml | Suplemento para salud ósea | Según indicación profesional | Sugerir solo como complemento ya indicado. |\n| m20 | Multivitamínico | Jarabe 120 ml | Complemento vitamínico | Niños y adultos | No reemplaza una alimentación balanceada. |\n| m21 | Óxido de zinc | Crema 25 % · 60 g | Dermatitis del pañal, irritación leve de piel | Todas las edades | Heridas abiertas, pus o fiebre: derivar. |\n| m23 | Calamina | Loción 120 ml | Picazón por picaduras o varicela | Todas las edades | No aplicar en heridas abiertas. |\n| m24 | Termómetro digital | 1 unidad | Medir la temperatura | Todas las edades | Accesorio. |\n| m25 | Jeringa dosificadora oral | 5 ml | Medir jarabes con precisión | Accesorio | Recomendar junto con jarabes infantiles. |\n| m26 | Aerocámara | 1 unidad | Uso correcto de inhaladores | Accesorio | El inhalador requiere receta. |\n| m38 | Alcohol 70° | 250 ml | Antiséptico de piel y superficies | Uso externo | No ingerir. |\n| m39 | Gasa estéril | 10 x 10 cm x 5 | Curaciones y limpieza de heridas leves | Uso externo | Heridas profundas o que no dejan de sangrar: emergencia. |\n\n## 2. Productos que REQUIEREN RECETA (nunca se sugieren)\n\nAntibióticos (amoxicilina, amoxicilina + ácido clavulánico, azitromicina, cefalexina), corticoides (prednisolona), inhaladores (salbutamol), tratamientos crónicos (losartán, amlodipino, metformina, atorvastatina) y antibióticos tópicos (mupirocina).\nSi el usuario los pide: explicar que requieren receta médica y que en FarmaExpress se adjunta la receta para que el químico-farmacéutico la valide.\n\n## 3. Señales de alarma (derivar SIN sugerir productos)\n\n| Señal | Derivar a |\n|---|---|\n| Dificultad para respirar, dolor de pecho, labios morados, desmayo, convulsiones | Emergencia (llamar al 106 o acudir al hospital) |\n| Fiebre en bebé menor de 3 meses | Emergencia pediátrica |\n| Fiebre de 39.5 °C o más, o fiebre de más de 3 días | Médico general o pediatra |\n| Vómitos persistentes, sangre en vómito o heces, signos de deshidratación | Emergencia |\n| Dolor abdominal intenso | Emergencia |\n| Rigidez de cuello, manchas en la piel que no desaparecen al presionar | Emergencia |\n| Reacción alérgica con hinchazón de cara, labios o lengua | Emergencia |\n| Embarazo o lactancia | Médico u obstetra (no sugerir productos) |\n| Síntomas que duran más de 7 días o empeoran | Médico general (o pediatra si es niño) |\n| Enfermedades crónicas, varios medicamentos a la vez, adulto mayor frágil | Médico general o químico-farmacéutico |\n| Erupciones extendidas, heridas infectadas | Dermatólogo o médico general |\n\n## 4. Preguntas frecuentes del servicio FarmaExpress\n\n- Costo: buscar y reservar es gratis para los usuarios; se paga en la farmacia al recoger.\n- Reserva: se elige la farmacia, se reserva y se recibe un código QR para recoger sin colas.\n- Receta: los productos con receta se reservan adjuntando la foto de la receta; el químico-farmacéutico la valida (máximo 15 minutos).\n- Validación Express: los productos de venta libre se aprueban al instante.\n- Tiempo de recojo: hasta 2 horas o hasta el cierre de la farmacia.\n- Cancelación: desde \"Mis reservas\", antes de recoger.\n- Cobertura: inicia en Wanchaq (Cusco) y se ampliará a toda la ciudad.\n- Disponibilidad: se ve en la app con \"Ver dónde comprar\"; se actualiza desde el sistema de cada farmacia."
+        }
+      },
+      "id": "781dd30d-6c4f-4726-9044-a460ab44b2b2",
+      "name": "FarmIA",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        500,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "c103a732-c571-4e72-b53d-0d5079faa3a0",
+      "name": "Modelo de lenguaje",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        420,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.sessionId }}",
+        "contextWindowLength": 8
+      },
+      "id": "40fd934e-34b3-4b9b-ab6a-24d65acd97c8",
+      "name": "Memoria de la conversación",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        600,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Valida la respuesta del agente (control de seguridad adicional al prompt)\nconst OTC = {\"m27\": \"Paracetamol 500 mg\", \"m01\": \"Paracetamol jarabe\", \"m02\": \"Paracetamol gotas\", \"m28\": \"Ibuprofeno 400 mg\", \"m03\": \"Ibuprofeno suspensión\", \"m29\": \"Naproxeno 550 mg\", \"m10\": \"Ambroxol jarabe\", \"m11\": \"Suero fisiológico nasal\", \"m12\": \"Cetirizina gotas\", \"m35\": \"Loratadina 10 mg\", \"m13\": \"Loratadina jarabe\", \"m14\": \"Desloratadina jarabe\", \"m30\": \"Omeprazol 20 mg\", \"m15\": \"Sales de rehidratación oral\", \"m16\": \"Probiótico\", \"m17\": \"Simeticona gotas\", \"m18\": \"Sulfato ferroso gotas\", \"m19\": \"Vitamina D3 gotas\", \"m20\": \"Multivitamínico\", \"m21\": \"Óxido de zinc\", \"m23\": \"Calamina\", \"m24\": \"Termómetro digital\", \"m25\": \"Jeringa dosificadora oral\", \"m26\": \"Aerocámara\", \"m38\": \"Alcohol 70°\", \"m39\": \"Gasa estéril\"};\nlet raw = String($json.output ?? '').replace(/```json|```/g, '').trim();\nconst a = raw.indexOf('{'.charAt(0)), b = raw.lastIndexOf('}'.charAt(0));\nlet r = null;\ntry { r = JSON.parse(raw.slice(a, b + 1)); } catch (e) { r = null; }\nif (!r || typeof r !== 'object') {\n  r = { tipo: 'derivar', mensaje: 'No pude procesar tu consulta. Te recomiendo hablar con el químico-farmacéutico de tu farmacia.', productos: [], precauciones: [], especialista: 'Químico-farmacéutico' };\n}\nconst tipos = ['recomendacion', 'derivar', 'pregunta', 'informacion'];\nif (!tipos.includes(r.tipo)) r.tipo = 'informacion';\n// Solo productos de venta libre del catálogo (máximo 3)\nr.productos = (Array.isArray(r.productos) ? r.productos : [])\n  .filter(p => p && OTC[p.id])\n  .slice(0, 3)\n  .map(p => ({ id: p.id, nombre: OTC[p.id], motivo: String(p.motivo || '') }));\nif (r.tipo === 'derivar' || r.tipo === 'pregunta') r.productos = [];\nr.precauciones = (Array.isArray(r.precauciones) ? r.precauciones : []).map(String).slice(0, 4);\nr.especialista = r.especialista ? String(r.especialista) : null;\nr.mensaje = String(r.mensaje || '');\nr.aviso = 'Orientación general. No reemplaza la consulta médica ni la indicación del químico-farmacéutico.';\nconst canal = $('Normalizar app').isExecuted ? 'app' : 'chat';\nreturn [{ json: { canal, respuesta: r } }];\n"
+      },
+      "id": "f87baab9-839e-4f47-8e39-c0408f67d147",
+      "name": "Validar respuesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "4b54c86b-32f5-48ad-a8f2-983e9dd68ee9",
+              "leftValue": "={{ $json.canal }}",
+              "rightValue": "app",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d3172b92-02ba-4545-b3d0-c2851a4d1965",
+      "name": "¿Viene de la app?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1080,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.respuesta) }}",
+        "options": {}
+      },
+      "id": "978c6560-28cb-4cd0-8421-2a7f1a1bc18a",
+      "name": "Responder a la app",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1300,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Convierte la respuesta en texto para el chat público\nconst r = $json.respuesta;\nconst partes = [r.mensaje];\nif (r.productos.length) {\n  partes.push('Productos de venta libre sugeridos:\\n' + r.productos.map(p => `• ${p.nombre}: ${p.motivo}`).join('\\n'));\n}\nif (r.precauciones.length) partes.push('Precauciones:\\n' + r.precauciones.map(x => `• ${x}`).join('\\n'));\nif (r.especialista) partes.push((r.tipo === 'derivar' ? 'Acude a: ' : 'Si no mejora, consulta con: ') + r.especialista);\npartes.push('_' + r.aviso + '_');\nreturn [{ json: { output: partes.join('\\n\\n') } }];\n"
+      },
+      "id": "0ffe0dcf-26cf-4cd4-a9fb-d6921c6c361f",
+      "name": "Formato para el chat",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        220
+      ]
+    }
+  ],
+  "connections": {
+    "Chat público": {
+      "main": [
+        [
+          {
+            "node": "Normalizar chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada app": {
+      "main": [
+        [
+          {
+            "node": "Normalizar app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar chat": {
+      "main": [
+        [
+          {
+            "node": "FarmIA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar app": {
+      "main": [
+        [
+          {
+            "node": "FarmIA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Modelo de lenguaje": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "FarmIA",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memoria de la conversación": {
+      "ai_memory": [
+        [
+          {
+            "node": "FarmIA",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FarmIA": {
+      "main": [
+        [
+          {
+            "node": "Validar respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar respuesta": {
+      "main": [
+        [
+          {
+            "node": "¿Viene de la app?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Viene de la app?": {
+      "main": [
+        [
+          {
+            "node": "Responder a la app",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Formato para el chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}
